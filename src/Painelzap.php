@@ -207,6 +207,36 @@ class Painelzap
         return (bool) ($this->checkNumber($number)['exists'] ?? false);
     }
 
+    // ── Histórico ────────────────────────────────────────────────
+
+    /**
+     * Mensagens de uma conversa, das mais recentes para as mais antigas.
+     *
+     * Traz tambem o que voce enviou (from_me), com o status de entrega; nas
+     * recebidas o status vem nulo. Guarda os ultimos 30 dias.
+     *
+     * @param  string  $chatJid  numero puro ou jid completo, inclusive de grupo
+     * @param  int|null  $limit  maximo 200
+     * @param  \DateTimeInterface|string|null  $before  para paginar
+     * @return array<int,array>
+     */
+    public function history(string $chatJid, ?int $limit = null, $before = null): array
+    {
+        $query = ['chat_jid' => $chatJid];
+
+        if ($limit !== null) {
+            $query['limit'] = $limit;
+        }
+
+        if ($before !== null) {
+            $query['before'] = $before instanceof \DateTimeInterface
+                ? $before->format(\DateTimeInterface::ATOM)
+                : $before;
+        }
+
+        return $this->get('/api/messages', $query);
+    }
+
     // ── Transporte ───────────────────────────────────────────────
 
     private function get(string $path, array $query = []): array

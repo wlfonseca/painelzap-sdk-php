@@ -84,6 +84,37 @@ $zap->sendMediaUrl('5531988888888', 'https://exemplo.com/recado.ogg', ptt: true)
 
 O tipo vem da extensão; passe `mediaType` (`image`, `video`, `audio`, `document`) para forçar.
 
+## Confirmar que a mensagem chegou
+
+Todo envio devolve `message_id`. Guarde-o e acompanhe o evento `message.status`:
+
+```php
+$r = $zap->sendMessage('5531988888888', 'Olá!');
+$id = $r['message_id'];
+```
+
+> **`sent` não é entrega.** Significa apenas que o servidor do WhatsApp aceitou. Entrega no aparelho é **`delivered`**. Mensagem parada em `sent` por muito tempo não chegou.
+>
+> A progressão é `sent` → `delivered` → `read` (e `played` em áudio); `error` indica falha.
+
+## Histórico da conversa
+
+```php
+$mensagens = $zap->history('5531988888888', 50);
+
+foreach ($mensagens as $m) {
+    echo $m['from_me'] ? 'eu: ' : 'ele: ', $m['message'], ' [', $m['status'] ?? '-', "]\n";
+}
+```
+
+Vem das mais recentes para as mais antigas, incluindo o que você enviou (com o status de entrega; nas recebidas o status é `null`). Para paginar, passe `before` com o `sent_at` da última linha — aceita string ISO ou `DateTimeInterface`:
+
+```php
+$anteriores = $zap->history('5531988888888', 50, end($mensagens)['sent_at']);
+```
+
+O histórico guarda os **últimos 30 dias** e começa a partir de quando o recurso foi ativado. O **arquivo** da mídia não fica guardado (só o tipo e o nome); para receber a mídia, use o webhook.
+
 ## Grupos
 
 ```php
@@ -163,6 +194,7 @@ if (! Webhooks::verify($corpo, $assinatura, $segredo)) {
 |---|---|
 | `message.received` | mensagem recebida na conversa individual |
 | `message.group` | mensagem em grupo — `group_id` e `author` preenchidos |
+| `message.status` | mudou o status do que você enviou — `data` traz `message_id`, `chat_jid` e `status` |
 | `session.status` | dispositivo conectou ou caiu (`data.status`) |
 | `webhook.test` | botão *Send test event* da tela do dispositivo |
 

@@ -221,4 +221,60 @@ class PainelzapTest extends TestCase
 
         $this->assertFalse($zap->numberExists('553199'));
     }
+
+    // ── historico e status de entrega ────────────────────────────
+
+    public function test_envio_devolve_message_id(): void
+    {
+        $zap = $this->cliente(200, [
+            'message_status' => 'Success',
+            'data' => ['from' => '5531999999999', 'to' => '553199', 'message_id' => '3EB0AABB', 'status_code' => 200],
+        ]);
+
+        $r = $zap->sendMessage('553199', 'oi');
+
+        $this->assertSame('3EB0AABB', $r['message_id']);
+    }
+
+    public function test_history_monta_a_query(): void
+    {
+        $zap = $this->cliente(200, ['data' => []]);
+
+        $zap->history('5531988888888', 10, '2026-07-29T12:00:00-03:00');
+
+        parse_str($this->requisicao()->getUri()->getQuery(), $q);
+
+        $this->assertSame('/api/messages', $this->requisicao()->getUri()->getPath());
+        $this->assertSame('5531988888888', $q['chat_jid']);
+        $this->assertSame('10', $q['limit']);
+        $this->assertSame('2026-07-29T12:00:00-03:00', $q['before']);
+        $this->assertSame('AUTH', $q['authkey']);
+    }
+
+    public function test_history_aceita_datetime_em_before(): void
+    {
+        $zap = $this->cliente(200, ['data' => []]);
+
+        $zap->history('553199', null, new \DateTimeImmutable('2026-07-29T15:00:00+00:00'));
+
+        parse_str($this->requisicao()->getUri()->getQuery(), $q);
+
+        $this->assertSame('2026-07-29T15:00:00+00:00', $q['before']);
+        $this->assertArrayNotHasKey('limit', $q);
+    }
+
+    public function test_history_devolve_mensagens_com_status(): void
+    {
+        $zap = $this->cliente(200, ['message_status' => 'Success', 'data' => [
+            ['message_id' => 'A', 'from_me' => true, 'type' => 'text', 'message' => 'oi', 'media' => null, 'status' => 'read'],
+            ['message_id' => 'B', 'from_me' => false, 'type' => 'image', 'message' => null, 'media' => ['mimetype' => 'image/jpeg', 'file_name' => null], 'status' => null],
+        ]]);
+
+        $m = $zap->history('553199');
+
+        $this->assertCount(2, $m);
+        $this->assertSame('read', $m[0]['status']);
+        $this->assertNull($m[1]['status']);
+        $this->assertSame('image/jpeg', $m[1]['media']['mimetype']);
+    }
 }
