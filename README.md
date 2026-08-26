@@ -143,7 +143,23 @@ if (! $zap->numberExists('5531988888888')) {
 
 ## Webhooks
 
-Configure o endereço em *Dispositivos → editar dispositivo → Webhook*. Cada entrega vem assinada no header `X-Painelzap-Signature`.
+Configure pelo painel em *Dispositivos → editar dispositivo → Webhook*, ou pelo SDK:
+
+```php
+$config = $zap->setWebhook('https://meu.site/webhook', ['message.received', 'message.group']);
+
+// guarde: e com ele que voce confere a assinatura
+echo $config['webhook_secret'];
+
+$zap->webhook();       // configuracao atual (nao devolve o segredo)
+$zap->removeWebhook(); // desliga a entrega
+```
+
+Sem informar os eventos, o webhook recebe todos. Reconfigurar **não troca o segredo**, então chamar `setWebhook` de novo é seguro — inclusive para reler o segredo, que o `webhook()` não devolve.
+
+A URL precisa ser um endereço http(s) público: endereço de rede interna (`localhost`, `10.x`, metadata da nuvem, nome de container) é recusado com `422`.
+
+Cada entrega vem assinada no header `X-Painelzap-Signature`.
 
 No Laravel, use o middleware — ele recusa a requisição antes de chegar no seu controller:
 

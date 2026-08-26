@@ -237,6 +237,47 @@ class Painelzap
         return $this->get('/api/messages', $query);
     }
 
+    // ── Webhook ──────────────────────────────────────────────────
+
+    /**
+     * Configuracao atual do webhook do dispositivo.
+     *
+     * Nao devolve o segredo; so setWebhook devolve. Sem assinatura explicita,
+     * webhook_events vem com a lista completa de eventos.
+     *
+     * @return array{webhook_url:?string,webhook_status:int,webhook_events:array<int,string>}
+     */
+    public function webhook(): array
+    {
+        return $this->get('/api/webhook');
+    }
+
+    /**
+     * Aponta o webhook para a sua URL e escolhe os eventos.
+     *
+     * A URL precisa ser um endereco http(s) publico: a API recusa endereco de
+     * rede interna (localhost, 10.x, metadata da nuvem, nome de container).
+     *
+     * Reconfigurar nao troca o segredo, entao chamar de novo e seguro —
+     * inclusive para reler o segredo, que o webhook() nao devolve.
+     *
+     * @param  array<int,string>  $events  vazio assina todos
+     * @return array{webhook_url:string,webhook_status:int,webhook_events:array<int,string>,webhook_secret:string}
+     */
+    public function setWebhook(string $url, array $events = []): array
+    {
+        return $this->post('/api/webhook', [
+            'webhook_url' => $url,
+            'webhook_events' => $events ?: null,
+        ]);
+    }
+
+    /** Desliga a entrega. O segredo e preservado para quando religar. */
+    public function removeWebhook(): void
+    {
+        $this->delete('/api/webhook');
+    }
+
     // ── Transporte ───────────────────────────────────────────────
 
     private function get(string $path, array $query = []): array
@@ -258,6 +299,14 @@ class Painelzap
         ]);
 
         return $this->enviar('POST', $path, ['json' => $this->limpar($body)]);
+    }
+
+    private function delete(string $path): array
+    {
+        return $this->enviar('DELETE', $path, ['json' => [
+            'authkey' => $this->authkey,
+            'appkey' => $this->appkey,
+        ]]);
     }
 
     private function enviar(string $method, string $path, array $options): array

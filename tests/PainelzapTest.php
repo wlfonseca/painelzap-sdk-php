@@ -277,4 +277,105 @@ class PainelzapTest extends TestCase
         $this->assertNull($m[1]['status']);
         $this->assertSame('image/jpeg', $m[1]['media']['mimetype']);
     }
+
+    // ── Webhook ──────────────────────────────────────────────────
+
+    private const OK_WEBHOOK = [
+        'message_status' => 'Success',
+        'data' => [
+            'webhook_url' => 'https://meu.site/hook',
+            'webhook_status' => 1,
+            'webhook_events' => ['message.group'],
+            'webhook_secret' => 'segredo-de-48-chars',
+        ],
+    ];
+
+    public function test_le_a_configuracao_do_webhook(): void
+    {
+        $zap = $this->cliente(200, [
+            'webhook_url' => null,
+            'webhook_status' => 0,
+            'webhook_events' => ['message.received'],
+        ]);
+
+        $config = $zap->webhook();
+
+        $req = $this->requisicao();
+        parse_str($req->getUri()->getQuery(), $query);
+
+        $this->assertSame('GET', $req->getMethod());
+        $this->assertSame('/api/webhook', $req->getUri()->getPath());
+        $this->assertSame('AUTH', $query['authkey']);
+        $this->assertSame('APP', $query['appkey']);
+        $this->assertNull($config['webhook_url']);
+        $this->assertSame(0, $config['webhook_status']);
+    }
+
+    public function test_configura_o_webhook_com_url_e_eventos(): void
+    {
+        $zap = $this->cliente(200, self::OK_WEBHOOK);
+
+        $config = $zap->setWebhook('https://meu.site/hook', ['message.group']);
+
+        $req = $this->requisicao();
+        $corpo = json_decode((string) $req->getBody(), true);
+
+        $this->assertSame('POST', $req->getMethod());
+        $this->assertSame('https://meu.site/hook', $corpo['webhook_url']);
+        $this->assertSame(['message.group'], $corpo['webhook_events']);
+        $this->assertSame('AUTH', $corpo['authkey']);
+        $this->assertSame('segredo-de-48-chars', $config['webhook_secret']);
+    }
+
+    public function test_configurar_sem_eventos_nao_manda_a_chave(): void
+    {
+        $zap = $this->cliente(200, self::OK_WEBHOOK);
+
+        $zap->setWebhook('https://meu.site/hook');
+
+        $corpo = json_decode((string) $this->requisicao()->getBody(), true);
+
+        $this->assertArrayNotHasKey('webhook_events', $corpo);
+    }
+
+    public function test_desliga_o_webhook(): void
+    {
+        $zap = $this->cliente(200, ['message_status' => 'Success']);
+
+        $zap->removeWebhook();
+
+        $req = $this->requisicao();
+        $corpo = json_decode((string) $req->getBody(), true);
+
+        $this->assertSame('DELETE', $req->getMethod());
+        $this->assertSame('/api/webhook', $req->getUri()->getPath());
+        $this->assertSame('AUTH', $corpo['authkey']);
+        $this->assertSame('APP', $corpo['appkey']);
+    }
+
+    public function test_url_de_rede_interna_vira_excecao(): void
+    {
+        $zap = $this->cliente(422, [
+            'message' => 'The webhook URL must be a public http(s) address.',
+            'errors' => ['webhook_url' => ['The webhook URL must be a public http(s) address.']],
+        ]);
+
+        try {
+            $zap->setWebhook('http://169.254.169.254/');
+            $this->fail('deveria ter lancado');
+        } catch (PainelzapException $e) {
+            $this->assertSame(422, $e->status());
+            $this->assertTrue($e->invalido());
+            $this->assertStringContainsString('public http(s) address', $e->getMessage());
+        }
+    }
+
+    public function test_sempre_pede_json(): void
+    {
+        $zap = $this->cliente(200, self::OK_WEBHOOK);
+
+        $zap->setWebhook('https://meu.site/hook');
+
+        $this->assertSame('application/json', $this->requisicao()->getHeaderLine('Accept'));
+    }
 }

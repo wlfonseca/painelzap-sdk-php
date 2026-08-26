@@ -1,6 +1,6 @@
 {
     "name": "painelzap/sdk",
-    "description": "SDK oficial do painelzap: envio de mensagens e midia pelo WhatsApp, grupos, validacao de numero e verificacao de webhooks. Com integracao para Laravel.",
+    "description": "SDK oficial do painelzap: envio de mensagens e midia pelo WhatsApp, grupos, validacao de numero, configuracao e verificacao de webhooks. Com integracao para Laravel.",
     "keywords": ["whatsapp", "painelzap", "api", "webhook", "laravel"],
     "license": "MIT",
     "type": "library",
