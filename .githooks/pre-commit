@@ -1,0 +1,15 @@
+#!/bin/sh
+# Barra commit com segredo (chave, token, senha) nos arquivos staged. Exceções ficam em .gitleaks.toml.
+# Ligar em clone novo: git config core.hooksPath .githooks
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks não instalado (https://github.com/gitleaks/gitleaks). Commit barrado." >&2
+  exit 1
+fi
+config="$(git rev-parse --show-toplevel)/.gitleaks.toml"
+set --
+[ -f "$config" ] && set -- --config "$config"
+gitleaks git --pre-commit --staged --redact --no-banner "$@" || {
+  echo "pre-commit: o gitleaks achou possível segredo (acima). Tire o segredo do arquivo; se for falso positivo, ajuste .gitleaks.toml." >&2
+  exit 1
+}

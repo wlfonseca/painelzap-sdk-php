@@ -1,0 +1,3 @@
+# Regras padrão do gitleaks. Falso positivo conferido entra aqui como [[allowlists]], com o motivo.
+[extend]
+useDefault = true
