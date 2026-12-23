@@ -26,7 +26,7 @@ mkdir -p "$rel"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 trivy() { docker run --rm -i --memory 1g -v seguranca-cache:/root/.cache -v "$tmp:/w:ro" "$TRIVY" "$@"; }
-resumo_trivy='[.Results[]?.Vulnerabilities[]?|select(.FixedVersion)]|unique_by(.VulnerabilityID+.PkgName)|"\(map(select(.Severity=="CRITICAL"))|length) críticas, \(map(select(.Severity=="HIGH"))|length) altas (com correção disponível)"'
+resumo_trivy='. as $r|[.Results[]?.Vulnerabilities[]?]|unique_by(.VulnerabilityID+.PkgName)|map(select(.FixedVersion)) as $c|"com correção: \($c|map(select(.Severity=="CRITICAL"))|length) críticas e \($c|map(select(.Severity=="HIGH"))|length) altas; sem correção: \(length-($c|length))"+(if $r.Metadata.OS.EOSL then "; SISTEMA SEM SUPORTE (\($r.Metadata.OS.Family) \($r.Metadata.OS.Name))" else "" end)'
 
 if [ -n "$imagem" ]; then
   docker save "$imagem" -o "$tmp/i.tar" && chmod 644 "$tmp/i.tar" &&
