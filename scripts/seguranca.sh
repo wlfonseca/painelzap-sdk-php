@@ -30,7 +30,7 @@ resumo_trivy='[.Results[]?.Vulnerabilities[]?|select(.FixedVersion)]|unique_by(.
 
 if [ -n "$imagem" ]; then
   docker save "$imagem" -o "$tmp/i.tar" && chmod 644 "$tmp/i.tar" &&
-    trivy image -q --scanners vuln --severity HIGH,CRITICAL --format json --input /w/i.tar >"$rel/imagem.json" 2>"$rel/imagem.log" &&
+    trivy image -q --cache-backend memory --scanners vuln --severity HIGH,CRITICAL --format json --input /w/i.tar >"$rel/imagem.json" 2>"$rel/imagem.log" &&
     echo "Trivy, imagem $imagem: $(jq -r "$resumo_trivy" "$rel/imagem.json")" >&2 ||
     echo "AVISO: o Trivy não conseguiu olhar $imagem (ver $rel/imagem.log)." >&2
   exit 0
@@ -55,7 +55,7 @@ echo "Segurança: OSV-Scanner, Trivy e Semgrep (só avisam)..." >&2
   esac
 ) >"$tmp/1" 2>&1 &
 (
-  if trivy config -q --severity HIGH,CRITICAL --skip-dirs '**/vendor' --skip-dirs '**/node_modules' --format json /w/src >"$rel/config.json" 2>"$rel/config.log"; then
+  if trivy config -q --cache-backend memory --severity HIGH,CRITICAL --skip-dirs '**/vendor' --skip-dirs '**/node_modules' --format json /w/src >"$rel/config.json" 2>"$rel/config.log"; then
     jq -r '[.Results[]?|.Target as $t|.Misconfigurations[]?|{t:$t,m:.Title}]|unique|"Trivy, Dockerfile e infra: \(length) problemas altos ou críticos"+(.[:5]|map("\n  \(.t): \(.m)")|join(""))' "$rel/config.json"
   else echo "AVISO: o Trivy falhou (ver $rel/config.log)."; : >"$tmp/falhou"; fi
   # Imagem base do estágio final de cada Dockerfile, lida direto do registry.
@@ -63,7 +63,7 @@ echo "Segurança: OSV-Scanner, Trivy e Semgrep (só avisam)..." >&2
     awk 'toupper($1)=="FROM"{i=2; while($i ~ /^--/)i++; b=$i; if(b in a)b=a[b]; if(toupper($(i+1))=="AS")a[$(i+2)]=b} END{if(b!="" && b!="scratch" && b !~ /\$/)print b}' "$tmp/src/$d"
   done | sort -u >"$tmp/bases"
   while read -r b; do
-    if trivy image -q --image-src remote --platform linux/amd64 --scanners vuln --severity HIGH,CRITICAL --format json "$b" >"$tmp/b.json" 2>>"$rel/config.log" </dev/null; then
+    if trivy image -q --cache-backend memory --image-src remote --platform linux/amd64 --scanners vuln --severity HIGH,CRITICAL --format json "$b" >"$tmp/b.json" 2>>"$rel/config.log" </dev/null; then
       echo "Trivy, imagem base $b: $(jq -r "$resumo_trivy" "$tmp/b.json")"
     else echo "AVISO: o Trivy não conseguiu ler a imagem base $b."; fi
   done <"$tmp/bases"
