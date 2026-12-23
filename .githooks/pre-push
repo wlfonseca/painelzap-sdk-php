@@ -1,6 +1,6 @@
 #!/bin/sh
-# Varre os commits enviados antes do push (o push dispara o build no servidor).
-varre="$(git rev-parse --show-toplevel)/scripts/gitleaks.sh"
+# Segurança antes do push, que aqui dispara o build: gitleaks barra; OSV-Scanner, Trivy e Semgrep só avisam.
+varre="$(git rev-parse --show-toplevel)/scripts/seguranca.sh"
 [ -f "$varre" ] || exit 0
 while read -r _ sha _ _; do
   case "$sha" in *[!0]*) sh "$varre" "$sha" </dev/null || exit 1 ;; esac # sha só de zeros: apagar branch
